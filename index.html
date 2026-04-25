@@ -1,0 +1,387 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>AI 韩日智能规划 · 自定义日期版</title>
+<meta name="description" content="自定义日期、自动生成机票+酒店+行程+预算的一站式韩日联游规划工具">
+<!-- 🔧 Tailwind 本地版（微信内可加载） -->
+<script src="tailwind.js?v=20260425c"></script>
+<!-- 📱 微信内优先兜底样式（即使 Tailwind 没加载也能看到内容） -->
+<style>
+  body { font-family: 'Noto Sans SC', -apple-system, BlinkMacSystemFont, sans-serif; margin: 0; padding: 0; background: #f8f9fa; color: #333; }
+  .loading-fallback { padding: 40px 20px; text-align: center; }
+  .loading-fallback h1 { font-size: 24px; color: #667eea; }
+  .loading-fallback p { color: #666; font-size: 14px; }
+</style>
+<link rel="stylesheet" href="styles.css?v=20260425c">
+<link href="https://fonts.googleapis.com/css2?family=Noto+Sans+SC:wght@300;400;500;700;900&display=swap" rel="stylesheet">
+<script src="https://cdn.jsdelivr.net/npm/chart.js" defer></script>
+<script src="https://cdnjs.cloudflare.com/ajax/libs/html2pdf.js/0.10.1/html2pdf.bundle.min.js" defer></script>
+<script src="https://cdn.jsdelivr.net/npm/qrcodejs@1.0.0/qrcode.min.js" defer></script>
+</head>
+<body class="text-gray-800">
+
+<!-- 🆕 加载兜底：Tailwind 未加载成功时显示 -->
+<noscript>
+  <div class="loading-fallback">
+    <h1>⚠️ 需要启用 JavaScript</h1>
+    <p>请使用 Safari / Chrome / 微信 最新版打开此页面</p>
+  </div>
+</noscript>
+
+<!-- 🆕 加载过程中的可见内容（避免微信白屏） -->
+<div id="initLoader" style="padding: 60px 20px; text-align: center; font-family: -apple-system, 'Noto Sans SC', sans-serif;">
+  <div style="font-size: 48px; margin-bottom: 16px;">🛫</div>
+  <div style="font-size: 20px; font-weight: 700; color: #667eea; margin-bottom: 8px;">韩日智能规划</div>
+  <div style="font-size: 14px; color: #666;">加载中...</div>
+  <div style="font-size: 12px; color: #aaa; margin-top: 20px;">首次加载可能需要 3-5 秒<br/>如超过 15 秒请刷新</div>
+  <div style="margin: 24px auto 0; width: 200px; height: 4px; background: #e5e7eb; border-radius: 2px; overflow: hidden;">
+    <div id="loaderBar" style="width: 30%; height: 100%; background: linear-gradient(90deg, #667eea, #ec4899); animation: loadbar 2s ease-in-out infinite;"></div>
+  </div>
+</div>
+<style>
+  @keyframes loadbar {
+    0%, 100% { width: 20%; margin-left: 0; }
+    50% { width: 80%; margin-left: 10%; }
+  }
+</style>
+<script>
+  // 🆕 渲染完成后移除 Loader
+  window.addEventListener('load', () => {
+    setTimeout(() => {
+      const loader = document.getElementById('initLoader');
+      if (loader) loader.style.display = 'none';
+    }, 800);
+  });
+  // 兜底：5 秒后强制隐藏
+  setTimeout(() => {
+    const loader = document.getElementById('initLoader');
+    if (loader) loader.style.display = 'none';
+  }, 5000);
+</script>
+
+<!-- 顶部导航 -->
+<nav class="nav-sticky sticky top-0 z-50 border-b border-gray-200 no-print">
+  <div class="max-w-7xl mx-auto px-4 py-3 flex items-center justify-between overflow-x-auto">
+    <div class="flex items-center gap-2 flex-shrink-0">
+      <span class="text-2xl">🛫</span><span class="font-bold">韩日规划</span>
+    </div>
+    <div class="flex gap-1 text-xs md:text-sm">
+      <a href="#planner" class="px-3 py-1.5 hover:bg-purple-100 rounded-full">🎯 定制</a>
+      <a href="#flights" class="px-3 py-1.5 hover:bg-purple-100 rounded-full">✈️ 机票</a>
+      <a href="#hotels" class="px-3 py-1.5 hover:bg-purple-100 rounded-full">🏨 酒店</a>
+      <a href="#itinerary" class="px-3 py-1.5 hover:bg-purple-100 rounded-full">📅 行程</a>
+      <a href="#maps" class="px-3 py-1.5 hover:bg-purple-100 rounded-full">🗺️ 地图</a>
+      <a href="#tools" class="px-3 py-1.5 hover:bg-purple-100 rounded-full">🧰 工具</a>
+      <a href="#packing" class="px-3 py-1.5 hover:bg-purple-100 rounded-full">🎒 打包</a>
+    </div>
+  </div>
+</nav>
+
+<!-- 要导出的内容区域 -->
+<div id="pdfContent">
+
+<!-- HERO + 日期选择器 -->
+<section id="planner" class="hero-bg text-white relative overflow-hidden">
+  <div class="absolute inset-0 stripe-bg"></div>
+  <div class="max-w-7xl mx-auto px-6 py-12 relative z-10">
+    <div class="flex flex-wrap items-center gap-2 mb-4">
+      <span class="bg-yellow-400 text-gray-900 px-3 py-1 rounded-full text-xs font-bold badge-hot no-print">🎯 智能规划版</span>
+      <span class="bg-white/20 px-3 py-1 rounded-full text-xs backdrop-blur">自定义日期 · 自动生成</span>
+    </div>
+    <h1 class="text-3xl md:text-5xl font-black mb-3 leading-tight">
+      AI 韩日智能规划<br/>
+      <span class="text-yellow-300">你选日期，我排好一切</span>
+    </h1>
+    <p class="text-base text-white/90 mb-6 max-w-3xl">
+      选好出发/返程日期 + 出发城市 → 自动生成机票/酒店/每日行程/费用预算，每个航班都有预订链接
+    </p>
+
+    <!-- 🆕 日期选择器卡片 -->
+    <div class="bg-white/95 backdrop-blur rounded-3xl p-6 shadow-2xl text-gray-800 max-w-6xl">
+      <h2 class="text-lg font-bold mb-4 flex items-center gap-2">
+        <span class="text-2xl">🎯</span>
+        <span>定制你的专属行程</span>
+        <span class="text-xs bg-yellow-400 text-gray-900 px-2 py-0.5 rounded-full font-normal">支持多机场 + 智能省钱</span>
+      </h2>
+
+      <!-- 🆕 小红书推荐路线快捷选择 -->
+      <div class="mb-4 p-3 bg-gradient-to-r from-pink-50 to-purple-50 rounded-xl">
+        <div class="text-xs font-bold text-purple-700 mb-2">🔥 小红书爆款路线（一键应用）</div>
+        <div class="flex flex-wrap gap-2" id="quickRoutes"></div>
+      </div>
+
+      <!-- 🆕 日期模式切换 -->
+      <div class="mb-3 flex items-center gap-2 text-xs flex-wrap">
+        <span class="font-bold text-gray-700">📅 日期模式：</span>
+        <label class="flex items-center gap-1 cursor-pointer">
+          <input type="radio" name="dateMode" value="flex" checked class="cursor-pointer" />
+          <span>🎯 浮动窗口（系统帮我找最便宜组合）</span>
+        </label>
+        <label class="flex items-center gap-1 cursor-pointer">
+          <input type="radio" name="dateMode" value="fixed" class="cursor-pointer" />
+          <span>📌 固定日期</span>
+        </label>
+        <span class="ml-auto text-gray-500">
+          <span id="apiStatusBadge" class="bg-blue-100 text-blue-700 px-2 py-0.5 rounded-full">ℹ️ 价格仅参考 · 真实航班请点卡片里的比价链接</span>
+        </span>
+      </div>
+
+      <div class="grid md:grid-cols-4 gap-3">
+        <div>
+          <label class="text-xs font-bold text-gray-600 block mb-1">
+            <span class="dateMode-flex">📅 最早可出发</span>
+            <span class="dateMode-fixed hidden">📅 出发日</span>
+          </label>
+          <input id="startDate" type="date" class="w-full border-2 border-purple-200 rounded-lg px-3 py-2 focus:border-purple-500 outline-none text-sm" />
+        </div>
+        <div>
+          <label class="text-xs font-bold text-gray-600 block mb-1">
+            <span class="dateMode-flex">📅 最晚需返程</span>
+            <span class="dateMode-fixed hidden">📅 返程日</span>
+          </label>
+          <input id="endDate" type="date" class="w-full border-2 border-purple-200 rounded-lg px-3 py-2 focus:border-purple-500 outline-none text-sm" />
+        </div>
+        <div>
+          <label class="text-xs font-bold text-gray-600 block mb-1">🛫 A 出发城市</label>
+          <select id="cityA" class="w-full border-2 border-purple-200 rounded-lg px-3 py-2 focus:border-purple-500 outline-none text-sm">
+            <option value="SZX">深圳 SZX</option>
+            <option value="HKG">🌟 香港 HKG（深圳坐巴士1h）</option>
+            <option value="CAN">广州 CAN</option>
+            <option value="SHA">上海 SHA</option>
+            <option value="HGH">杭州 HGH</option>
+            <option value="CTU">成都 CTU</option>
+          </select>
+        </div>
+        <div>
+          <label class="text-xs font-bold text-gray-600 block mb-1">🛫 B 出发城市</label>
+          <select id="cityB" class="w-full border-2 border-purple-200 rounded-lg px-3 py-2 focus:border-purple-500 outline-none text-sm">
+            <option value="PEK">北京 PEK</option>
+            <option value="TSN">天津 TSN</option>
+            <option value="TAO">青岛 TAO</option>
+            <option value="DLC">大连 DLC</option>
+            <option value="XIY">西安 XIY</option>
+          </select>
+        </div>
+      </div>
+
+      <!-- 🆕 韩国/日本目的地选择 -->
+      <div class="mt-3 grid md:grid-cols-2 gap-3">
+        <div>
+          <label class="text-xs font-bold text-gray-600 block mb-1">🇰🇷 韩国目的地</label>
+          <select id="krAirport" class="w-full border-2 border-pink-200 rounded-lg px-3 py-2 focus:border-pink-500 outline-none text-sm">
+            <option value="auto">💰 智能选（最便宜）</option>
+            <option value="ICN">首尔 ICN · 大而全，最多航班</option>
+            <option value="PUS">釜山 PUS · 海滨城市，机票便宜</option>
+            <option value="CJU">济州 CJU · 免签30天，度假岛</option>
+          </select>
+        </div>
+        <div>
+          <label class="text-xs font-bold text-gray-600 block mb-1">🇯🇵 日本目的地</label>
+          <select id="jpAirport" class="w-full border-2 border-purple-200 rounded-lg px-3 py-2 focus:border-purple-500 outline-none text-sm">
+            <option value="auto">💰 智能选（最便宜）</option>
+            <option value="NRT">东京 NRT · 最热门</option>
+            <option value="KIX">大阪 KIX · 关西三都（大阪+京都+奈良）</option>
+            <option value="FUK">福冈 FUK · 九州门户，距中国最近</option>
+            <option value="OKA">冲绳 OKA · 海岛度假</option>
+            <option value="CTS">札幌 CTS · 北海道（10月已凉）</option>
+          </select>
+        </div>
+      </div>
+
+      <!-- 🆕 行程方向 -->
+      <div class="mt-3 grid md:grid-cols-3 gap-3">
+        <div>
+          <label class="text-xs font-bold text-gray-600 block mb-1">🧭 行程方向</label>
+          <select id="direction" class="w-full border-2 border-purple-200 rounded-lg px-3 py-2 focus:border-purple-500 outline-none text-sm">
+            <option value="auto">💰 自动选最便宜</option>
+            <option value="forward">🇰🇷 → 🇯🇵 先韩后日</option>
+            <option value="reverse">🇯🇵 → 🇰🇷 先日后韩</option>
+          </select>
+        </div>
+        <div class="md:col-span-2 text-xs text-gray-600 self-end pb-1">
+          💡 有时先日后韩会省钱（比如广州/深圳飞福冈比飞首尔便宜）
+        </div>
+      </div>
+
+      <div class="mt-3 grid md:grid-cols-3 gap-3">
+        <div>
+          <label class="text-xs font-bold text-gray-600 block mb-1">🎨 行程风格</label>
+          <select id="style" class="w-full border-2 border-purple-200 rounded-lg px-3 py-2 focus:border-purple-500 outline-none text-sm">
+            <option value="balanced">⭐ 均衡型</option>
+            <option value="budget">💰 经济型</option>
+            <option value="comfort">🏆 舒适型</option>
+            <option value="shopping">🛍️ 购物型</option>
+            <option value="foodie">🍱 美食型</option>
+          </select>
+        </div>
+        <div>
+          <label class="text-xs font-bold text-gray-600 block mb-1">📊 总天数（含来回程当天）</label>
+          <input id="totalDaysInput" type="number" min="6" max="20" value="11" class="w-full border-2 border-purple-200 rounded-lg px-3 py-2 text-sm" />
+        </div>
+        <div class="flex items-end gap-2">
+          <label class="flex items-center gap-1 text-xs text-gray-600 whitespace-nowrap" title="釜山↔福冈之间用渡轮代替飞机">
+            <input id="useFerry" type="checkbox" class="w-4 h-4" />
+            <span>🚢 用渡轮</span>
+          </label>
+          <span id="totalDaysHint" class="text-xs text-gray-600 whitespace-nowrap">🗓️ <strong class="text-purple-600">11</strong> 天</span>
+        </div>
+      </div>
+
+      <!-- 🆕 韩日比例滑块（核心交互） -->
+      <div class="mt-4 p-3 bg-gradient-to-r from-pink-50 to-purple-50 rounded-xl">
+        <div class="flex items-center justify-between mb-2 flex-wrap gap-2">
+          <span class="text-sm font-bold text-gray-700">🎚️ 韩日天数比例（拖滑块即可改）</span>
+          <div class="text-sm">
+            🇰🇷 <span id="krNightsLabel" class="text-pink-600 font-black text-lg">4</span> 晚
+            <span class="text-gray-400 mx-2">·</span>
+            🇯🇵 <span id="jpNightsLabel" class="text-purple-600 font-black text-lg">6</span> 晚
+          </div>
+        </div>
+        <input id="krNightsSlider" type="range" min="2" max="9" value="4"
+          class="w-full h-3 rounded-lg appearance-none cursor-pointer slider-pink" />
+        <div class="flex justify-between text-xs text-gray-500 mt-1">
+          <span>韩国少 / 日本多</span>
+          <span>对半分</span>
+          <span>韩国多 / 日本少</span>
+        </div>
+      </div>
+
+      <!-- 兼容老代码：隐藏的传统天数输入框（自动同步） -->
+      <input id="daysKR" type="hidden" value="4" />
+      <input id="daysJP" type="hidden" value="6" />
+
+      <div class="mt-3 text-xs text-gray-500">
+        💡 <strong>智能联动</strong>：拖滑块调整比例 · 改总天数自动均分 · <strong class="text-green-600">浮动窗口模式下点「📊 价格对比」看不同组合的总价</strong>
+      </div>
+
+      <div class="mt-4 flex gap-2 flex-wrap">
+        <button id="btnSmartRecommend" class="bg-gradient-to-r from-yellow-500 to-orange-500 text-white font-bold px-5 py-2 rounded-lg hover:shadow-xl transition-all text-sm">
+          ✨ AI 推荐最省钱目的地
+        </button>
+        <button id="btnPriceCalendar" class="bg-gradient-to-r from-green-500 to-teal-500 text-white font-bold px-5 py-2 rounded-lg hover:shadow-xl transition-all text-sm">
+          📊 看不同天数组合的价格
+        </button>
+        <button id="btnGenerate" class="flex-1 bg-gradient-to-r from-purple-600 to-pink-600 text-white font-bold py-2 rounded-lg hover:shadow-xl transition-all">
+          🚀 生成行程
+        </button>
+      </div>
+      <div id="planSummary" class="mt-4 p-3 bg-purple-50 rounded-lg text-sm hidden"></div>
+
+      <!-- 🆕 价格对比日历（按钮点击后展开） -->
+      <div id="priceCalendar" class="mt-4 hidden"></div>
+    </div>
+
+    <!-- 简要统计 -->
+    <div id="heroStats" class="grid grid-cols-2 md:grid-cols-5 gap-3 mt-6">
+      <!-- 由 JS 动态生成 -->
+    </div>
+  </div>
+</section>
+
+<!-- 动态内容注入点 -->
+<div id="content"></div>
+
+</div><!-- /pdfContent -->
+
+<!-- ========== 浮动操作栏 ========== -->
+<div class="fab-container no-print">
+  <button id="btnCurrency" class="fab fab-currency" title="汇率换算器">
+    <span class="text-xl">💱</span><span class="fab-label">汇率</span>
+  </button>
+  <button id="btnIcal" class="fab fab-ical" title="导出到日历">
+    <span class="text-xl">📅</span><span class="fab-label">日历</span>
+  </button>
+  <button id="btnPdf" class="fab fab-pdf" title="导出 PDF">
+    <span class="text-xl">📄</span><span class="fab-label">PDF</span>
+  </button>
+  <button id="btnShare" class="fab fab-share" title="生成二维码分享">
+    <span class="text-xl">📱</span><span class="fab-label">分享</span>
+  </button>
+  <button id="btnTop" class="fab fab-top" title="回到顶部">
+    <span class="text-xl">⬆️</span><span class="fab-label">顶部</span>
+  </button>
+</div>
+
+<!-- 弹窗：分享二维码 -->
+<div id="shareModal" class="modal-overlay hidden">
+  <div class="modal-box">
+    <button class="modal-close" onclick="closeModal('shareModal')">✕</button>
+    <div class="text-center">
+      <h3 class="text-2xl font-black mb-2">📱 扫码分享给朋友</h3>
+      <p class="text-gray-600 text-sm mb-4">朋友用微信 / 浏览器扫码即可查看同一份行程</p>
+      <div id="qrcode" class="inline-block p-4 bg-white rounded-xl shadow-lg border-4 border-purple-200"></div>
+      <div class="mt-4 p-3 bg-gray-100 rounded-lg text-xs break-all" id="shareUrl"></div>
+      <div class="mt-4 flex gap-2 justify-center flex-wrap">
+        <button onclick="copyShareUrl()" class="bg-purple-500 text-white px-5 py-2 rounded-full text-sm font-bold hover:bg-purple-600">📋 复制链接</button>
+        <button onclick="downloadQR()" class="bg-pink-500 text-white px-5 py-2 rounded-full text-sm font-bold hover:bg-pink-600">💾 保存二维码</button>
+      </div>
+    </div>
+  </div>
+</div>
+
+<!-- 弹窗：汇率换算器 -->
+<div id="currencyModal" class="modal-overlay hidden">
+  <div class="modal-box">
+    <button class="modal-close" onclick="closeModal('currencyModal')">✕</button>
+    <h3 class="text-2xl font-black mb-4">💱 实时汇率换算</h3>
+    <div id="currencyStatus" class="text-xs text-gray-500 mb-4">正在加载最新汇率...</div>
+
+    <div class="space-y-3">
+      <div class="flex items-center gap-2 bg-gray-50 p-3 rounded-xl">
+        <span class="text-3xl">🇨🇳</span>
+        <input id="cnyInput" type="number" value="100" class="flex-1 bg-transparent text-2xl font-bold outline-none" />
+        <span class="text-gray-600 font-bold">CNY</span>
+      </div>
+      <div class="flex items-center gap-2 bg-pink-50 p-3 rounded-xl">
+        <span class="text-3xl">🇰🇷</span>
+        <input id="krwInput" type="number" class="flex-1 bg-transparent text-2xl font-bold outline-none" />
+        <span class="text-gray-600 font-bold">KRW</span>
+      </div>
+      <div class="flex items-center gap-2 bg-purple-50 p-3 rounded-xl">
+        <span class="text-3xl">🇯🇵</span>
+        <input id="jpyInput" type="number" class="flex-1 bg-transparent text-2xl font-bold outline-none" />
+        <span class="text-gray-600 font-bold">JPY</span>
+      </div>
+      <div class="flex items-center gap-2 bg-green-50 p-3 rounded-xl">
+        <span class="text-3xl">🇺🇸</span>
+        <input id="usdInput" type="number" class="flex-1 bg-transparent text-2xl font-bold outline-none" />
+        <span class="text-gray-600 font-bold">USD</span>
+      </div>
+    </div>
+
+    <div class="mt-4 p-3 bg-yellow-50 rounded-lg text-xs">
+      <div class="font-bold mb-1">💡 实用换算参考：</div>
+      <div id="quickConvert" class="text-gray-700 space-y-1"></div>
+    </div>
+  </div>
+</div>
+
+<!-- 弹窗：PDF 加载 -->
+<div id="pdfLoading" class="modal-overlay hidden">
+  <div class="modal-box text-center">
+    <div class="text-4xl mb-3 spin">⏳</div>
+    <h3 class="text-xl font-bold mb-2">正在生成 PDF...</h3>
+    <p class="text-sm text-gray-600">内容较多，请稍候 10-20 秒</p>
+    <div class="progress-bar mt-4"><div class="progress-fill"></div></div>
+  </div>
+</div>
+
+<!-- 底部 -->
+<footer class="bg-gradient-to-r from-purple-900 to-indigo-900 text-white text-center py-12 mt-12 no-print">
+  <div class="max-w-3xl mx-auto px-6">
+    <div class="text-2xl font-bold mb-3">🎬 开始你的韩日之旅</div>
+    <p class="text-sm opacity-70">AI 韩日智能规划 · v2.0 · 自定义日期版 · 2026.04.25</p>
+    <p class="text-xs opacity-50 mt-2">部署到 Vercel / GitHub Pages 后，朋友扫码即可访问</p>
+  </div>
+</footer>
+
+<script src="data.js?v=20260425b"></script>
+<script src="config.js?v=20260425b"></script>
+<script src="planner.js?v=20260425b"></script>
+<script src="app.js?v=20260425b"></script>
+<script src="tools.js?v=20260425b"></script>
+<script src="features.js?v=20260425b"></script>
+</body>
+</html>

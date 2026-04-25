@@ -1,0 +1,214 @@
+body { font-family: 'Noto Sans SC', sans-serif; background: #f8fafc; scroll-behavior: smooth; }
+.hero-bg { background: linear-gradient(135deg, #667eea 0%, #764ba2 50%, #f093fb 100%); }
+.glass { backdrop-filter: blur(12px); background: rgba(255, 255, 255, 0.85); }
+.card-hover { transition: all 0.3s ease; }
+.card-hover:hover { transform: translateY(-4px); box-shadow: 0 20px 40px rgba(0,0,0,0.1); }
+.gradient-text { background: linear-gradient(135deg, #667eea 0%, #764ba2 100%); -webkit-background-clip: text; -webkit-text-fill-color: transparent; }
+.badge-hot { animation: pulse 2s infinite; }
+@keyframes pulse { 0%,100%{transform:scale(1);opacity:1} 50%{transform:scale(1.05);opacity:.9} }
+.num-flip { font-variant-numeric: tabular-nums; }
+.day-card { scroll-margin-top: 80px; }
+.nav-sticky { backdrop-filter: blur(16px); background: rgba(255,255,255,0.9); }
+.timeline-item { position: relative; padding-left: 24px; padding-bottom: 12px; border-left: 2px solid #e2e8f0; margin-left: 6px; }
+.timeline-item:last-child { border-left: 2px solid transparent; }
+.timeline-dot-sm { position: absolute; left: -7px; top: 4px; width: 12px; height: 12px; border-radius: 50%; background: #667eea; box-shadow: 0 0 0 3px white, 0 0 0 5px #667eea33; }
+.timeline-time { font-weight: 700; font-size: 0.85rem; color: #4f46e5; }
+.flight-card { background: linear-gradient(135deg, #fff 0%, #f0f4ff 100%); border: 1px solid #c7d2fe; }
+.price-pill { background: linear-gradient(135deg, #fbbf24 0%, #f59e0b 100%); color: white; padding: 4px 12px; border-radius: 999px; font-weight: 700; font-size: 0.85rem; white-space: nowrap; }
+.day-tag { background: linear-gradient(135deg, #667eea 0%, #764ba2 100%); color: white; width: 60px; height: 60px; border-radius: 50%; display: flex; flex-direction: column; align-items: center; justify-content: center; font-weight: 900; flex-shrink: 0; }
+.stripe-bg { background-image: repeating-linear-gradient(45deg, rgba(255,255,255,0.08) 0, rgba(255,255,255,0.08) 10px, transparent 10px, transparent 20px); }
+
+/* 浮动操作栏 */
+.fab-container { position: fixed; bottom: 24px; right: 24px; display: flex; flex-direction: column; gap: 12px; z-index: 100; }
+.fab {
+  width: 56px; height: 56px; border-radius: 50%; border: none; cursor: pointer;
+  box-shadow: 0 6px 20px rgba(0,0,0,0.25);
+  display: flex; align-items: center; justify-content: flex-start;
+  padding: 0; overflow: hidden; transition: all 0.3s ease;
+  white-space: nowrap; color: white; font-weight: 700; position: relative;
+}
+.fab-label { max-width: 0; opacity: 0; overflow: hidden; font-size: 13px; transition: all 0.3s ease; padding: 0; }
+.fab:hover { width: auto; padding: 0 20px 0 16px; border-radius: 28px; transform: translateY(-2px); box-shadow: 0 10px 30px rgba(0,0,0,0.3); }
+.fab:hover .fab-label { max-width: 200px; opacity: 1; padding-left: 8px; }
+.fab span:first-child { width: 56px; height: 56px; display: flex; align-items: center; justify-content: center; flex-shrink: 0; }
+.fab-pdf { background: linear-gradient(135deg, #ef4444 0%, #dc2626 100%); }
+.fab-share { background: linear-gradient(135deg, #8b5cf6 0%, #6366f1 100%); }
+.fab-top { background: linear-gradient(135deg, #10b981 0%, #059669 100%); }
+.fab-currency { background: linear-gradient(135deg, #f59e0b 0%, #d97706 100%); }
+.fab-ical { background: linear-gradient(135deg, #0ea5e9 0%, #0284c7 100%); }
+
+/* 模态弹窗 */
+.modal-overlay {
+  position: fixed; inset: 0; background: rgba(0, 0, 0, 0.6);
+  backdrop-filter: blur(8px); z-index: 1000;
+  display: flex; align-items: center; justify-content: center;
+  animation: fadeIn 0.3s ease;
+}
+.modal-overlay.hidden { display: none; }
+.modal-box {
+  background: white; border-radius: 24px; padding: 32px;
+  max-width: 480px; width: 90%; position: relative;
+  animation: zoomIn 0.3s ease; max-height: 90vh; overflow-y: auto;
+}
+.modal-close {
+  position: absolute; top: 16px; right: 16px; width: 32px; height: 32px;
+  border-radius: 50%; border: none; background: #f3f4f6;
+  cursor: pointer; font-size: 14px; transition: all 0.2s;
+}
+.modal-close:hover { background: #e5e7eb; transform: rotate(90deg); }
+@keyframes fadeIn { from { opacity: 0; } to { opacity: 1; } }
+@keyframes zoomIn { from { transform: scale(0.8); opacity: 0; } to { transform: scale(1); opacity: 1; } }
+
+.spin { display: inline-block; animation: spin 2s linear infinite; }
+@keyframes spin { from { transform: rotate(0deg); } to { transform: rotate(360deg); } }
+.progress-bar { width: 100%; height: 6px; background: #e5e7eb; border-radius: 3px; overflow: hidden; }
+.progress-fill { width: 0%; height: 100%; background: linear-gradient(90deg, #8b5cf6, #ec4899); animation: progress 20s linear forwards; }
+@keyframes progress { to { width: 100%; } }
+
+/* 地图 */
+.map-card { position: relative; overflow: hidden; border-radius: 20px; background: white; box-shadow: 0 10px 40px rgba(0,0,0,0.1); }
+.map-card iframe { border: none; display: block; }
+.poi-list { max-height: 420px; overflow-y: auto; }
+.poi-item { display: flex; align-items: flex-start; gap: 12px; padding: 12px; border-radius: 12px; transition: background 0.2s; cursor: pointer; text-decoration: none; color: inherit; }
+.poi-item:hover { background: #f3f4f6; }
+.poi-badge { width: 32px; height: 32px; border-radius: 50%; background: linear-gradient(135deg, #667eea, #764ba2); color: white; display: flex; align-items: center; justify-content: center; font-weight: 700; font-size: 14px; flex-shrink: 0; }
+
+/* 🆕 机票预订按钮 */
+.book-btn {
+  display: inline-flex; align-items: center; gap: 6px;
+  padding: 6px 14px; border-radius: 999px; font-size: 0.8rem; font-weight: 700;
+  text-decoration: none; transition: all 0.2s; white-space: nowrap;
+}
+.book-btn:hover { transform: translateY(-2px); box-shadow: 0 6px 16px rgba(0,0,0,0.15); }
+.book-btn-sky { background: linear-gradient(135deg, #0284c7, #0369a1); color: white; }
+.book-btn-trip { background: linear-gradient(135deg, #0891b2, #0e7490); color: white; }
+.book-btn-ctrip { background: linear-gradient(135deg, #2563eb, #1d4ed8); color: white; }
+.book-btn-google { background: linear-gradient(135deg, #ea4335, #d93025); color: white; }
+
+/* 🆕 景点门票链接 */
+.ticket-link {
+  color: #dc2626;
+  font-weight: 700;
+  text-decoration: none;
+  border-bottom: 1.5px dashed #fca5a5;
+  padding-bottom: 1px;
+  transition: all 0.2s;
+}
+.ticket-link:hover {
+  color: #b91c1c;
+  background: #fee2e2;
+  border-bottom-style: solid;
+}
+
+/* 🆕 对比表 */
+.cmp-table {
+  border-collapse: collapse;
+  width: 100%;
+}
+.cmp-table th {
+  position: sticky;
+  top: 0;
+  z-index: 1;
+  font-size: 11px;
+  font-weight: 700;
+}
+.cmp-table tbody tr {
+  transition: background 0.2s;
+}
+.cmp-table tbody tr:hover {
+  background: #fef3c7 !important;
+  cursor: default;
+}
+.cmp-row td {
+  vertical-align: middle;
+}
+
+/* 🆕 韩日比例滑块 */
+.slider-pink {
+  background: linear-gradient(to right, #ec4899 0%, #a855f7 100%);
+  outline: none;
+}
+.slider-pink::-webkit-slider-thumb {
+  -webkit-appearance: none;
+  appearance: none;
+  width: 22px;
+  height: 22px;
+  border-radius: 50%;
+  background: white;
+  border: 3px solid #ec4899;
+  cursor: pointer;
+  box-shadow: 0 2px 8px rgba(236,72,153,0.4);
+  transition: transform 0.15s;
+}
+.slider-pink::-webkit-slider-thumb:hover { transform: scale(1.2); }
+.slider-pink::-moz-range-thumb {
+  width: 22px;
+  height: 22px;
+  border-radius: 50%;
+  background: white;
+  border: 3px solid #ec4899;
+  cursor: pointer;
+  box-shadow: 0 2px 8px rgba(236,72,153,0.4);
+}
+
+/* 🆕 价格日历表 */
+.price-cal-table {
+  border-collapse: separate;
+  border-spacing: 6px;
+  width: 100%;
+}
+.price-cal-cell {
+  padding: 12px 8px;
+  border-radius: 12px;
+  text-align: center;
+  cursor: pointer;
+  transition: all 0.2s;
+  border: 2px solid transparent;
+  background: white;
+}
+.price-cal-cell:hover {
+  transform: translateY(-3px);
+  box-shadow: 0 6px 20px rgba(0,0,0,0.1);
+}
+.price-cal-cell.cheapest {
+  background: linear-gradient(135deg, #fce7f3, #ffffff);
+  border-color: #ec4899;
+}
+.price-cal-cell.fastest {
+  background: linear-gradient(135deg, #dbeafe, #ffffff);
+  border-color: #3b82f6;
+}
+.price-cal-cell.selected {
+  background: linear-gradient(135deg, #f3e8ff, #ffffff);
+  border-color: #a855f7;
+  box-shadow: 0 0 0 3px rgba(168,85,247,0.2);
+}
+
+/* 🆕 打包清单进度条 */
+.packing-category { background: white; border-radius: 16px; padding: 16px; margin-bottom: 12px; }
+.packing-progress-bar { height: 8px; background: #e5e7eb; border-radius: 4px; overflow: hidden; margin-top: 6px; }
+.packing-progress-fill { height: 100%; background: linear-gradient(90deg, #10b981, #059669); transition: width 0.3s ease; }
+.packing-item {
+  display: flex; align-items: center; gap: 10px;
+  padding: 8px 10px; border-radius: 8px; cursor: pointer;
+  transition: background 0.2s;
+}
+.packing-item:hover { background: #f3f4f6; }
+.packing-item input[type="checkbox"] { width: 18px; height: 18px; accent-color: #10b981; cursor: pointer; }
+.packing-item.checked { opacity: 0.5; }
+.packing-item.checked label { text-decoration: line-through; }
+
+/* 🆕 自定义规划摘要 */
+.plan-summary-card {
+  background: linear-gradient(135deg, #667eea22, #f093fb22);
+  border-left: 4px solid #667eea;
+  padding: 12px 16px;
+  border-radius: 8px;
+  font-size: 0.875rem;
+}
+
+/* 打印样式 */
+@media print { .no-print { display: none !important; } body { background: white; } }
+.pdf-exporting .no-print { display: none !important; }
+.pdf-exporting { background: white !important; }
+.pdf-exporting .card-hover { transition: none !important; }

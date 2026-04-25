@@ -1,0 +1,26 @@
+# 系统文件
+.DS_Store
+Thumbs.db
+
+# 编辑器
+.vscode/
+.idea/
+*.swp
+*.swo
+
+# 日志
+*.log
+
+# Vercel 部署
+.vercel
+
+# 开发过程文件（不上传到生产）
+.codebuddy/
+
+# 过程调研文档（可选上传）
+韩日联游规划_2026国庆.md
+韩日联游_机票省钱方案_真实数据版.md
+
+# Node
+node_modules/
+package-lock.json
