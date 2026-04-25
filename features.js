@@ -14,6 +14,18 @@ function copyCurrentUrl() {
   }
 }
 
+// 🆕 通用复制（给航司官网"复制搜索条件"按钮用）
+function copyToClipboard(text) {
+  if (navigator.clipboard) {
+    navigator.clipboard.writeText(text).then(
+      () => showToast('📋 已复制：' + text.slice(0, 30) + '...'),
+      () => fallbackCopy(text)
+    );
+  } else {
+    fallbackCopy(text);
+  }
+}
+
 // ========== 0. 新按钮绑定（汇率 + 日历）==========
 document.getElementById('btnCurrency')?.addEventListener('click', () => {
   document.getElementById('currencyModal').classList.remove('hidden');

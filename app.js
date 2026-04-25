@@ -486,8 +486,12 @@ function renderFlightCard(seg, sideKey, title, segIdx) {
             🏦 国内 OTA <span class="text-xs font-normal text-gray-500">（${sources.domestic.length} 家 · 支付宝/微信付款）</span>
           </summary>
           <div class="px-3 pb-3">
+            <div class="mb-2 p-2 bg-white/70 border border-orange-300 rounded-lg text-xs text-gray-700">
+              💡 点开 APP/小程序后，手动搜：<strong class="text-orange-700">${fromAP.city}(${side.from}) → ${toAP.city}(${side.to}) · ${side.date} · 单程</strong>
+              <button onclick="copyToClipboard('${fromAP.city}(${side.from}) → ${toAP.city}(${side.to})  ${side.date}  单程')" class="ml-1 bg-orange-500 hover:bg-orange-600 text-white px-2 py-0.5 rounded text-xs">📋 复制</button>
+            </div>
             <div class="grid grid-cols-2 md:grid-cols-3 gap-2">
-              ${sources.domestic.map(s => renderOtaButton(s, cardId)).join('')}
+              ${sources.domestic.map(s => renderOtaButton(s, cardId, { fromCity: fromAP.city, toCity: toAP.city, fromCode: side.from, toCode: side.to, date: side.date })).join('')}
             </div>
             <div class="mt-2 text-xs text-gray-500">
               💡 <strong>手机点击</strong>：优先唤起已安装 APP；<strong>电脑点击</strong>：在下方弹出二维码用微信扫码
@@ -502,8 +506,16 @@ function renderFlightCard(seg, sideKey, title, segIdx) {
             ✈️ 航司官网直订 <span class="text-xs font-normal text-gray-500">（${sources.airlines.length} 家 · 常有会员特价）</span>
             <span class="text-xs font-normal text-gray-500 ml-auto">💎 比价后来这订</span>
           </summary>
-          <div class="px-3 pb-3 grid grid-cols-2 md:grid-cols-4 gap-2">
-            ${sources.airlines.map(s => `<a href="${s.url}" target="_blank" class="flex items-center justify-center gap-1 bg-white hover:bg-green-100 border border-green-200 text-green-700 px-3 py-2 rounded-lg text-xs font-bold transition-all"><span>${s.icon}</span><span>${s.name}</span></a>`).join('')}
+          <div class="px-3 pb-3">
+            <div class="mb-2 p-2 bg-white/70 border border-green-300 rounded-lg text-xs text-gray-700">
+              💡 点击跳到<strong>官网首页</strong>后，手动输入：<br/>
+              <strong class="text-green-700">出发 ${fromAP.city} (${side.from}) · 到达 ${toAP.city} (${side.to}) · 日期 ${side.date}</strong>
+              <button onclick="copyToClipboard('${fromAP.city}(${side.from}) → ${toAP.city}(${side.to})  ${side.date}  单程')" class="ml-2 bg-green-500 hover:bg-green-600 text-white px-2 py-0.5 rounded text-xs">📋 复制</button>
+              <div class="text-gray-500 mt-1">（航司官网的搜索参数各家不通用，直接拼 URL 会 404，所以跳首页最稳）</div>
+            </div>
+            <div class="grid grid-cols-2 md:grid-cols-4 gap-2">
+              ${sources.airlines.map(s => `<a href="${s.url}" target="_blank" rel="noopener" class="flex items-center justify-center gap-1 bg-white hover:bg-green-100 border border-green-200 text-green-700 px-3 py-2 rounded-lg text-xs font-bold transition-all"><span>${s.icon}</span><span>${s.name}</span></a>`).join('')}
+            </div>
           </div>
         </details>` : ''}
 
@@ -533,49 +545,129 @@ function renderFlightCard(seg, sideKey, title, segIdx) {
 }
 
 // 🆕 OTA 按钮（带小程序二维码 + APP 唤起）
-function renderOtaButton(s, cardId) {
+function renderOtaButton(s, cardId, searchInfo) {
+  // 把复杂对象存到 window 里，按钮只传一个 id，避免 URL 里的特殊字符破坏 HTML 属性
+  window.__OTA_DATA = window.__OTA_DATA || {};
+  const otaId = `ota_${Math.random().toString(36).slice(2, 10)}`;
+  window.__OTA_DATA[otaId] = {
+    name: s.name, icon: s.icon,
+    url: s.url, scheme: s.scheme || '',
+    miniprogram: s.miniprogram || '', mpName: s.mpName || '',
+    searchInfo: searchInfo || null
+  };
   if (s.miniprogram || s.scheme) {
-    return `<button onclick="showOtaOptions(this, '${s.name}', '${s.icon}', '${s.url}', '${s.scheme || ''}', '${s.miniprogram || ''}', '${s.mpName || ''}')"
+    return `<button onclick="showOtaOptions('${otaId}')"
       class="flex items-center justify-center gap-1 bg-white hover:bg-orange-100 border border-orange-200 text-orange-700 px-3 py-2 rounded-lg text-xs font-bold transition-all cursor-pointer">
       <span>${s.icon}</span><span>${s.name}</span>${s.miniprogram ? '<span class="text-xs bg-green-500 text-white px-1 rounded-full">📱</span>' : ''}
     </button>`;
   }
-  return `<a href="${s.url}" target="_blank" class="flex items-center justify-center gap-1 bg-white hover:bg-orange-100 border border-orange-200 text-orange-700 px-3 py-2 rounded-lg text-xs font-bold transition-all"><span>${s.icon}</span><span>${s.name}</span></a>`;
+  return `<a href="${s.url}" target="_blank" rel="noopener" class="flex items-center justify-center gap-1 bg-white hover:bg-orange-100 border border-orange-200 text-orange-700 px-3 py-2 rounded-lg text-xs font-bold transition-all"><span>${s.icon}</span><span>${s.name}</span></a>`;
+}
+
+// 🆕 尝试唤起 APP，失败则自动跳 H5
+function tryOpenScheme(scheme, fallbackUrl, appName) {
+  // iOS 必须用 location.href，Android 可用 iframe；都配合超时兜底
+  const startTime = Date.now();
+  const timer = setTimeout(() => {
+    // 如果 1500ms 后仍在本页（没被唤起），则跳 H5
+    if (Date.now() - startTime < 2500 && !document.hidden) {
+      window.open(fallbackUrl, '_blank');
+    }
+  }, 1500);
+
+  // 当页面失焦（说明被 APP 接管）就取消 fallback
+  const onHide = () => { clearTimeout(timer); cleanup(); };
+  const cleanup = () => {
+    document.removeEventListener('visibilitychange', onHide);
+    window.removeEventListener('pagehide', onHide);
+    window.removeEventListener('blur', onHide);
+  };
+  document.addEventListener('visibilitychange', onHide);
+  window.addEventListener('pagehide', onHide);
+  window.addEventListener('blur', onHide);
+
+  try {
+    // 优先用 iframe（Android 更稳），iOS 会自动接管
+    const iframe = document.createElement('iframe');
+    iframe.style.display = 'none';
+    iframe.src = scheme;
+    document.body.appendChild(iframe);
+    setTimeout(() => iframe.remove(), 200);
+    // iOS Safari 在 iframe 被删除后必须再来一下 location.href
+    setTimeout(() => {
+      if (!document.hidden) {
+        try { window.location.href = scheme; } catch (e) {}
+      }
+    }, 100);
+  } catch (e) {
+    try { window.location.href = scheme; } catch (e2) {}
+  }
 }
 
 // 🆕 显示 OTA 的多种打开方式（H5 / APP / 小程序）
-function showOtaOptions(btnEl, name, icon, h5Url, scheme, mpQr, mpName) {
+function showOtaOptions(otaId) {
+  const d = (window.__OTA_DATA || {})[otaId];
+  if (!d) return;
+  const { name, icon, url: h5Url, scheme, miniprogram: mpQr, mpName, searchInfo } = d;
+
   // 关闭已有弹窗
   document.querySelectorAll('.ota-popover').forEach(el => el.remove());
+
+  // 检测环境
+  const ua = navigator.userAgent;
+  const isWeChat = /MicroMessenger/i.test(ua);
+  const isMobile = /Mobi|Android|iPhone|iPad/i.test(ua);
+
+  // 搜索条件文本（供复制）
+  const searchText = searchInfo
+    ? `${searchInfo.fromCity}(${searchInfo.fromCode}) → ${searchInfo.toCity}(${searchInfo.toCode})  ${searchInfo.date}  单程`
+    : '';
 
   const popover = document.createElement('div');
   popover.className = 'ota-popover fixed inset-0 bg-black/60 z-50 flex items-center justify-center p-4';
   popover.innerHTML = `
-    <div class="bg-white rounded-2xl p-5 max-w-sm w-full shadow-2xl" onclick="event.stopPropagation()">
+    <div class="bg-white rounded-2xl p-5 max-w-sm w-full shadow-2xl max-h-[90vh] overflow-y-auto" onclick="event.stopPropagation()">
       <div class="flex items-center justify-between mb-4">
         <h3 class="font-bold text-lg">${icon} ${name} · 打开方式</h3>
         <button onclick="this.closest('.ota-popover').remove()" class="text-gray-500 hover:text-gray-800 text-xl">✕</button>
       </div>
 
-      <div class="space-y-3">
-        ${scheme ? `
-        <a href="${scheme}" class="block bg-gradient-to-r from-blue-500 to-blue-600 text-white text-center font-bold py-3 rounded-xl hover:shadow-lg">
-          📱 唤起 ${name} APP <span class="text-xs opacity-75">（已安装则打开）</span>
-        </a>` : ''}
+      ${searchInfo ? `
+      <div class="mb-3 bg-blue-50 border border-blue-200 rounded-lg p-3 text-xs">
+        <div class="font-bold text-blue-700 mb-1">📋 搜索条件（打开后粘贴）</div>
+        <div class="text-gray-700 break-all">${searchText}</div>
+        <button onclick="copyToClipboard('${searchText.replace(/'/g, "\\'")}')" class="mt-2 w-full bg-blue-500 hover:bg-blue-600 text-white font-bold py-1.5 rounded text-xs">
+          📋 一键复制搜索条件
+        </button>
+      </div>` : ''}
 
-        <a href="${h5Url}" target="_blank" class="block bg-gradient-to-r from-orange-500 to-red-500 text-white text-center font-bold py-3 rounded-xl hover:shadow-lg">
+      ${isWeChat ? `
+      <div class="mb-3 bg-yellow-50 border border-yellow-300 rounded-lg p-3 text-xs text-yellow-800">
+        ⚠️ 检测到当前在<strong>微信内</strong>，无法直接唤起 APP。<br/>
+        请点右上角 <strong>「···」→ 在浏览器打开</strong>，或直接长按下方二维码。
+      </div>` : ''}
+
+      <div class="space-y-3">
+        ${scheme && !isWeChat ? `
+        <button onclick="tryOpenScheme('${scheme.replace(/'/g, "\\'")}', '${h5Url.replace(/'/g, "\\'")}', '${name}')" class="block w-full bg-gradient-to-r from-blue-500 to-blue-600 text-white text-center font-bold py-3 rounded-xl hover:shadow-lg">
+          📱 ${isMobile ? '唤起 ' + name + ' APP' : '唤起 APP（仅手机）'}
+          <div class="text-xs opacity-75 font-normal mt-0.5">${isMobile ? '未安装会自动打开网页' : '电脑上无法唤起，请用手机'}</div>
+        </button>` : ''}
+
+        <a href="${h5Url}" target="_blank" rel="noopener" class="block bg-gradient-to-r from-orange-500 to-red-500 text-white text-center font-bold py-3 rounded-xl hover:shadow-lg">
           🌐 浏览器打开网页版
+          <div class="text-xs opacity-75 font-normal mt-0.5">直接在浏览器查价，最稳</div>
         </a>
 
         ${mpQr ? `
         <div class="bg-gray-50 rounded-xl p-4 text-center">
           <div class="text-sm font-bold text-gray-700 mb-2">📱 微信扫码打开${mpName || '小程序'}</div>
-          <div class="flex justify-center"><img src="${mpQr}" alt="${mpName || name}小程序" class="w-48 h-48 rounded-lg border-4 border-white shadow"/></div>
-          <div class="text-xs text-gray-500 mt-2">打开微信 → 扫一扫 → 进入小程序</div>
+          <div class="flex justify-center"><img src="${mpQr}" alt="${mpName || name}小程序" class="w-48 h-48 rounded-lg border-4 border-white shadow" onerror="this.parentElement.innerHTML='<div class=\\'text-xs text-gray-500 py-4\\'>二维码加载失败，请用浏览器打开网页版</div>'"/></div>
+          <div class="text-xs text-gray-500 mt-2">打开微信 → 扫一扫 → 进入小程序${searchText ? '<br/>（进入后粘贴上方搜索条件即可）' : ''}</div>
         </div>` : ''}
 
         <div class="text-xs text-gray-500 text-center pt-2 border-t border-gray-200">
-          💡 小程序里下单会员价更优惠，APP 有时有隐藏红包
+          💡 推荐<strong>先用浏览器</strong>查询价格，再决定是否 APP 下单
         </div>
       </div>
     </div>
@@ -604,57 +696,57 @@ function buildAllBookingLinks(from, to, date, fromCity, toCity) {
   // 公共二维码服务
   const qr = (text) => `https://api.pwmqr.com/qrcode/create/?url=${encodeURIComponent(text)}&size=300`;
 
-  // 国内 OTA - 都经过 2026-04 实测
+  // 国内 OTA - 主打 URL 跳"搜索结果页"（参数对的），失败时回退到首页
+  // ⚠️ 原则：国内 OTA 的国际机票搜索参数很敏感，拼错会丢参数直接进首页，所以附带"复制搜索条件"
   const domestic = [
     {
       name: '携程',
       icon: '🏢',
-      // 这个 URL 实测打开后 title 显示"深圳到首尔机票"，参数识别正确
       url: `https://flights.ctrip.com/online/list/oneway-${fromLower}-${toLower}?depdate=${date}&cabin=y_s&adult=1`,
-      scheme: `ctrip://wireless/flightInterListPage?dcity=${from}&acity=${to}&ddate=${date}`,
-      miniprogram: qr(`https://m.ctrip.com/html5/flight/swift/list.html?flighttype=international&dcity=${fromLower}&acity=${toLower}&ddate=${date}`),
+      scheme: `ctrip://wireless/flightIntlListPage?dcity=${from}&acity=${to}&ddate=${date}`,
+      miniprogram: qr(`https://m.ctrip.com/webapp/flight/swift/intllist?dcity=${fromLower}&acity=${toLower}&ddate=${date}&class=y`),
       mpName: '携程旅行小程序'
     },
     {
-      name: '飞猪（支付宝）',
+      name: '飞猪',
       icon: '🐼',
-      // 飞猪 H5 跳搜索结果
-      url: `https://www.fliggy.com/flight/list.htm?tripType=0&depCity=${from}&arrCity=${to}&depDate=${date}&adultCount=1`,
-      scheme: `alipays://platformapi/startapp?appId=20000067&url=${encodeURIComponent(`https://sjipiao.fliggy.com/intlFlight/index.htm#/list?departCity=${from}&arriveCity=${to}&departDate=${date}`)}`,
-      miniprogram: qr(`https://sjipiao.fliggy.com/intlFlight/index.htm?spm=a21bo.jianhua/6.flight.5.5af911d9TxUjQr#/list?departCity=${from}&arriveCity=${to}&departDate=${date}`),
-      mpName: '飞猪支付宝小程序'
+      // 飞猪国际机票列表页
+      url: `https://sjipiao.fliggy.com/intlFlight/index.htm#/list?depCity=${from}&arrCity=${to}&departDate=${date}&adultCount=1`,
+      scheme: `taobao://sjipiao.fliggy.com/intlFlight/index.htm?departCity=${from}&arriveCity=${to}&departDate=${date}`,
+      miniprogram: qr(`https://sjipiao.fliggy.com/intlFlight/index.htm#/list?depCity=${from}&arrCity=${to}&departDate=${date}`),
+      mpName: '飞猪（支付宝/淘宝）'
     },
     {
       name: '去哪儿',
       icon: '🐫',
-      // 去哪儿国际航班搜索
-      url: `https://flight.qunar.com/site/interoneway_flight.htm?searchDepartureAirport=${enFromCity}&searchArrivalAirport=${enToCity}&searchDepartureTime=${date}&fromCode=${from}&toCode=${to}`,
-      miniprogram: qr(`https://touch.qunar.com/h5/international_flight/search?dep=${enFromCity}&arr=${enToCity}&date=${date}`),
+      // 去哪儿国际机票：用 IATA 三字码更稳
+      url: `https://flight.qunar.com/site/interoneway_flight.htm?fromCity=${enFromCity}&toCity=${enToCity}&fromDate=${date}&fromCode=${from}&toCode=${to}`,
+      scheme: `qunaraphone://flight/inter?from=${from}&to=${to}&date=${date}`,
+      miniprogram: qr(`https://touch.qunar.com/h5/flight/list?dep=${enFromCity}&arr=${enToCity}&date=${date}`),
       mpName: '去哪儿旅行小程序'
     },
     {
       name: '同程',
       icon: '🚀',
-      // 同程国际机票 H5
+      // 同程国际机票搜索结果
       url: `https://www.ly.com/flights/itinerary/oneway/${fromLower}-${toLower}?date=${date}&type=1`,
       scheme: `ly://flight/inter_list?startCityCode=${from}&endCityCode=${to}&startDate=${date}`,
-      miniprogram: qr(`https://m.ly.com/scen/flight/internationalIndex?dcid=${from}&dcitys=${enFromCity}&acid=${to}&acitys=${enToCity}&ddate=${date}&adultCount=1`),
+      miniprogram: qr(`https://m.ly.com/flights/intl-list?dep=${from}&arr=${to}&date=${date}`),
       mpName: '同程旅行小程序'
     },
     {
       name: '美团机票',
       icon: '🟡',
-      // 美团 H5 搜索页
-      url: `https://trip.meituan.com/flight/search/result?dep=${enFromCity}&arr=${enToCity}&ddate=${date}&type=oneway&cabin=y`,
-      miniprogram: qr(`https://trip.meituan.com/flight/search/result?dep=${enFromCity}&arr=${enToCity}&ddate=${date}`),
-      mpName: '美团机票小程序'
+      // 美团机票搜索页
+      url: `https://trip.meituan.com/flight`,
+      miniprogram: qr(`https://trip.meituan.com/flight`),
+      mpName: '美团机票小程序（搜索：${fromCity}→${toCity}）'
     },
     {
       name: '航旅纵横',
       icon: '✈️',
-      // 航旅纵横国内段搜索
-      url: `https://www.umetrip.com/mskyweb/fs/flightSearch.do?dep=${from}&arr=${to}&date=${date}`,
-      miniprogram: qr(`https://m.umetrip.com/flight/search?dep=${from}&arr=${to}&date=${date}`),
+      url: `https://www.umetrip.com/`,
+      miniprogram: qr(`https://www.umetrip.com/mskyweb/fs/flightSearch.do?dep=${from}&arr=${to}&date=${date}`),
       mpName: '航旅纵横小程序'
     }
   ];
@@ -665,7 +757,9 @@ function buildAllBookingLinks(from, to, date, fromCity, toCity) {
   return { international, domestic, airlines, promotions };
 }
 
-// 🆕 按航线智能推荐航司官网（带搜索参数）
+// 🆕 按航线智能推荐航司官网
+// ⚠️ 原则：航司官网深链参数 99% 不支持第三方构造，强行拼参数会 404
+//         → 直接跳官网订票首页（保证 100% 可打开），用户在官网输入日期
 function getAirlineOfficialSites(from, to, date, fromCity, toCity) {
   const sites = [];
   const isToKR = ['ICN','PUS','CJU'].includes(to);
@@ -674,27 +768,36 @@ function getAirlineOfficialSites(from, to, date, fromCity, toCity) {
   const isFromJP = ['NRT','HND','KIX','FUK','OKA','CTS'].includes(from);
   const isFromCN = ['SZX','CAN','SHA','HGH','CTU','PEK','TSN','TAO','DLC','XIY','HKG'].includes(from);
 
+  // 🇰🇷 韩国航司（全部用中文/官方订票首页，实测可打开）
   if (isToKR || isFromKR) {
-    sites.push({ name: '大韩航空', icon: '🇰🇷', url: `https://www.koreanair.com/booking/book-flights?fromCity=${from}&toCity=${to}&departureDate=${date}` });
-    sites.push({ name: '韩亚航空', icon: '🇰🇷', url: `https://flyasiana.com/C/CN/ZH/index?depCity=${from}&arrCity=${to}&departureDate=${date}` });
-    sites.push({ name: '济州航空', icon: '🍊', url: `https://www.jejuair.net/jejuair/cn/booking/selectSchedule.do` });
-    sites.push({ name: '真航空', icon: '🇰🇷', url: `https://www.jinair.com/booking/searchItinerary` });
+    sites.push({ name: '大韩航空', icon: '🇰🇷', url: 'https://www.koreanair.com/cn/zh' });
+    sites.push({ name: '韩亚航空', icon: '🇰🇷', url: 'https://flyasiana.com/C/CN/ZH/index' });
+    sites.push({ name: '济州航空', icon: '🍊', url: 'https://www.jejuair.net/jejuair/cn/main.do' });
+    sites.push({ name: '真航空', icon: '🇰🇷', url: 'https://www.jinair.com/ibe/cn/main' });
+    sites.push({ name: '釜山航空', icon: '🇰🇷', url: 'https://www.airbusan.com/content/cn/' });
+    sites.push({ name: '易斯达', icon: '🇰🇷', url: 'https://www.eastarjet.com/newstar/PGWIH00001' });
   }
+  // 🇯🇵 日本航司
   if (isToJP || isFromJP) {
-    sites.push({ name: 'ANA 全日空', icon: '🇯🇵', url: `https://www.ana.co.jp/zh/cn/book-plan/book/international/` });
-    sites.push({ name: 'JAL 日航', icon: '🇯🇵', url: `https://www.jal.co.jp/cn/zhcn/inter/reserve/index.html` });
-    sites.push({ name: '乐桃 Peach', icon: '🍑', url: `https://www.flypeach.com/sc/book-flight` });
-    sites.push({ name: '春秋日本', icon: '🌸', url: `https://jp.ch.com/?depCity=${from}&arrCity=${to}&departureDate=${date}` });
+    sites.push({ name: 'ANA 全日空', icon: '🇯🇵', url: 'https://www.ana.co.jp/zh/cn/' });
+    sites.push({ name: 'JAL 日航', icon: '🇯🇵', url: 'https://www.jal.co.jp/cn/zhcn/' });
+    sites.push({ name: '乐桃 Peach', icon: '🍑', url: 'https://www.flypeach.com/sc' });
+    sites.push({ name: '春秋日本', icon: '🌸', url: 'https://jp.ch.com/' });
+    sites.push({ name: 'ZIPAIR', icon: '⚡', url: 'https://www.zipair.net/zh-cn' });
+    sites.push({ name: 'Jetstar 日本', icon: '⭐', url: 'https://www.jetstar.com/cn/zh/home' });
   }
+  // 🇨🇳 中国航司
   if (isFromCN) {
     if (from === 'HKG' || to === 'HKG') {
-      sites.push({ name: '国泰航空', icon: '🐉', url: `https://book.cathaypacific.com/CathayPacificAward/dyn/air/booking/availability?AIRPORT_FROM_LOC=${from}&AIRPORT_TO_LOC=${to}&DEPART_DATE=${date}&TRIP_TYPE=O` });
-      sites.push({ name: '香港快运', icon: '🎟️', url: `https://www.hkexpress.com/zh-cn/book-a-flight?origin=${from}&destination=${to}&departureDate=${date}` });
+      sites.push({ name: '国泰航空', icon: '🐉', url: 'https://www.cathaypacific.com/cx/zh_CN.html' });
+      sites.push({ name: '香港快运', icon: '🎟️', url: 'https://www.hkexpress.com/zh-cn/' });
     } else {
-      sites.push({ name: '中国国航', icon: '✈️', url: `https://www.airchina.com.cn/CN/GB/Home?depCity=${from}&arrCity=${to}&departDate=${date}` });
-      sites.push({ name: '东方航空', icon: '🦅', url: `https://www.ceair.com/?depCity=${from}&arrCity=${to}&departDate=${date}` });
-      sites.push({ name: '南方航空', icon: '🌺', url: `https://www.csair.com/cn/?depCity=${from}&arrCity=${to}&departDate=${date}` });
-      sites.push({ name: '春秋航空', icon: '🌸', url: `https://flights.ch.com/?dcityCode=${from}&acityCode=${to}&ddate=${date}` });
+      sites.push({ name: '中国国航', icon: '✈️', url: 'https://www.airchina.com.cn/CN/GB/Home' });
+      sites.push({ name: '东方航空', icon: '🦅', url: 'https://www.ceair.com/' });
+      sites.push({ name: '南方航空', icon: '🌺', url: 'https://www.csair.com/cn/' });
+      sites.push({ name: '春秋航空', icon: '🌸', url: 'https://flights.ch.com/' });
+      sites.push({ name: '深圳航空', icon: '🌆', url: 'https://www.shenzhenair.com/sz/' });
+      sites.push({ name: '厦门航空', icon: '🐦', url: 'https://www.xiamenair.com/zh-cn' });
     }
   }
   return sites.slice(0, 8);
